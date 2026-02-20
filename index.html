@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Before / After — Image Comparison</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <!-- LZ-String for URL compression (shareable links, no backend needed) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.4.4/lz-string.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #080810;
+      --surface:   #0e0e18;
+      --card:      #13131f;
+      --border:    #1c1c2e;
+      --border2:   #262638;
+      --accent:    #f0ff61;   /* BEFORE — warm yellow */
+      --accent2:   #61f0ff;   /* AFTER  — cool cyan  */
+      --accent3:   #ff6161;
+      --text:      #ddddf0;
+      --muted:     #50507a;
+      --r:         12px;
+      --r-sm:      8px;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 9999;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");
+    }
+
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ── Header ── */
+    header {
+      padding: 0 40px;
+      height: 62px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(8,8,16,.9);
+      backdrop-filter: blur(20px);
+    }
+    .logo { display: flex; align-items: center; gap: 14px; }
+    .logo-text { font-family: 'Bebas Neue', sans-serif; font-size: 1.55rem; letter-spacing: .08em; line-height: 1; }
+    .logo-text em { color: var(--accent); font-style: normal; }
+    .logo-slash { width: 1px; height: 22px; background: var(--border2); }
+    .logo-sub { font-size: .65rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+
+    .share-status {
+      display: flex; align-items: center; gap: 8px;
+      font-size: .65rem; letter-spacing: .1em; text-transform: uppercase;
+      padding: 5px 12px 5px 10px; border-radius: 99px;
+      border: 1px solid var(--border2); color: var(--muted);
+      background: rgba(80,80,122,.1);
+      transition: all .25s;
+    }
+    .share-status.active {
+      border-color: rgba(97,240,255,.35);
+      color: var(--accent2);
+      background: rgba(97,240,255,.08);
+    }
+    .share-status svg { width: 11px; height: 11px; }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      padding: 36px 40px;
+      display: flex; flex-direction: column; gap: 28px;
+      max-width: 1280px; margin: 0 auto; width: 100%;
+    }
+
+    .section-label {
+      font-size: .6rem; letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
+      margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
+    }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── Upload row ── */
+    .controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .ctrl-panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .ctrl-panel-header { display: flex; align-items: center; justify-content: space-between; }
+
+    /* Color-coded BEFORE / AFTER tags */
+    .ctrl-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700;
+      padding: 4px 12px 4px 10px; border-radius: 99px;
+    }
+    .ctrl-tag.before {
+      background: rgba(240,255,97,.1); color: var(--accent);
+      border: 1px solid rgba(240,255,97,.3);
+    }
+    .ctrl-tag.after {
+      background: rgba(97,240,255,.1); color: var(--accent2);
+      border: 1px solid rgba(97,240,255,.3);
+    }
+    .ctrl-tag-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .ctrl-tag.before .ctrl-tag-dot { background: var(--accent); }
+    .ctrl-tag.after  .ctrl-tag-dot { background: var(--accent2); }
+
+    .filename-chip {
+      font-size: .6rem; color: var(--muted); background: var(--border);
+      border-radius: 99px; padding: 3px 10px;
+      max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .upload-target {
+      border: 1px dashed var(--border2); border-radius: var(--r-sm);
+      padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: border-color .2s, background .2s;
+      min-height: 110px; justify-content: center;
+    }
+    .upload-target:hover, .upload-target.drag-over {
+      border-color: var(--accent); background: rgba(240,255,97,.03);
+    }
+    .upload-target.has-image { padding: 0; border-style: solid; border-color: var(--border2); }
+    .upload-target input[type="file"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+    .upload-icon { font-size: 1.5rem; pointer-events: none; }
+    .upload-hint { font-size: .67rem; color: var(--muted); text-align: center; pointer-events: none; }
+    .upload-preview { width: 100%; height: 110px; object-fit: contain; background: var(--bg); border-radius: calc(var(--r-sm) - 1px); display: none; pointer-events: none; }
+    .upload-target.has-image .upload-preview { display: block; }
+    .upload-target.has-image .upload-icon,
+    .upload-target.has-image .upload-hint { display: none; }
+    .upload-overlay {
+      position: absolute; inset: 0; background: rgba(0,0,0,.6);
+      border-radius: calc(var(--r-sm) - 1px);
+      display: none; align-items: center; justify-content: center;
+      font-size: .67rem; letter-spacing: .1em; text-transform: uppercase;
+      color: var(--accent); pointer-events: none;
+    }
+    .upload-target.has-image:hover .upload-overlay { display: flex; }
+
+    /* ── Action row ── */
+    .action-row {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    }
+    .action-row .spacer { flex: 1; }
+
+    select, .btn {
+      height: 42px; border-radius: var(--r-sm); border: 1px solid var(--border2);
+      font-family: 'DM Sans', sans-serif; font-size: .8rem;
+      transition: border-color .2s, background .2s, color .2s;
+      outline: none; cursor: pointer;
+    }
+    select {
+      background: var(--card); color: var(--text);
+      padding: 0 36px 0 14px; flex: 1; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2350507a' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center;
+    }
+    select:focus { border-color: var(--accent2); }
+
+    .btn { padding: 0 18px; display: inline-flex; align-items: center; gap: 7px; font-weight: 500; white-space: nowrap; }
+    .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .btn-ghost { background: var(--card); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--text); }
+    .btn-accent { background: var(--accent); color: #0a0a0f; border-color: var(--accent); font-weight: 700; }
+    .btn-accent:hover { background: #d8ec40; border-color: #d8ec40; }
+    .btn-share {
+      background: rgba(97,240,255,.1); color: var(--accent2);
+      border-color: rgba(97,240,255,.3); font-weight: 600;
+    }
+    .btn-share:hover { background: rgba(97,240,255,.2); }
+    .btn-danger { background: rgba(255,97,97,.08); color: var(--accent3); border-color: rgba(255,97,97,.25); }
+    .btn-danger:hover { background: rgba(255,97,97,.15); }
+
+    .server-wrap { display: flex; gap: 8px; flex: 1; min-width: 220px; }
+
+    /* ── Stage ── */
+    .stage {
+      position: relative; border-radius: var(--r); overflow: hidden;
+      background: var(--card); border: 1px solid var(--border); user-select: none;
+    }
+    .stage-loading {
+      position: absolute; inset: 0; z-index: 30; background: var(--card);
+      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+    }
+    .stage-loading.visible { display: flex; }
+    .spinner {
+      width: 32px; height: 32px; border: 2px solid var(--border2);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .stage-placeholder {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; min-height: 340px; color: var(--muted);
+    }
+    .stage-placeholder-icon { font-size: 2.8rem; opacity: .22; }
+    .stage-placeholder-text { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+
+    /* Comparison inner */
+    .comparison-inner { position: relative; width: 100%; display: none; cursor: ew-resize; }
+    .comparison-inner.active { display: block; }
+
+    /* Full contain — no crop */
+    .img-before {
+      display: block; width: 100%; position: absolute; inset: 0;
+      object-fit: contain; object-position: center;
+      background: var(--bg); z-index: 1;
+    }
+    .after-clip { position: absolute; top: 0; left: 0; bottom: 0; overflow: hidden; z-index: 2; }
+    .img-after { position: absolute; top: 0; left: 0; height: 100%; object-fit: contain; object-position: center; background: transparent; }
+
+    /* ── Color tint overlays for instant visual clarity ── */
+    .tint-before {
+      position: absolute; top: 0; left: 0; bottom: 0; z-index: 3;
+      background: linear-gradient(to right, rgba(240,255,97,.07) 0%, transparent 60px);
+      pointer-events: none;
+      /* width follows slider */
+    }
+    .tint-after {
+      position: absolute; top: 0; right: 0; bottom: 0; z-index: 3;
+      background: linear-gradient(to left, rgba(97,240,255,.07) 0%, transparent 60px);
+      pointer-events: none;
+      /* width follows slider complement */
+    }
+
+    /* ── Slider ── */
+    .slider-track {
+      position: absolute; top: 0; bottom: 0; transform: translateX(-50%);
+      width: 3px; background: rgba(255,255,255,.95); z-index: 10;
+      box-shadow: 0 0 18px rgba(255,255,255,.25); pointer-events: none;
+    }
+
+    /* Split handle — left half BEFORE yellow, right half AFTER cyan */
+    .slider-handle {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 104px; height: 44px; border-radius: 99px;
+      display: flex; overflow: hidden;
+      box-shadow: 0 4px 28px rgba(0,0,0,.8), 0 0 0 2px rgba(255,255,255,.1);
+      z-index: 11; pointer-events: none;
+      transition: transform .12s;
+    }
+    .comparison-inner.dragging .slider-handle { transform: translate(-50%, -50%) scale(1.05); }
+
+    .handle-half {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px;
+      font-family: 'Space Mono', monospace; font-size: .58rem; font-weight: 700;
+      letter-spacing: .06em;
+    }
+    .handle-before {
+      background: var(--accent); color: #111;
+      padding-left: 10px; padding-right: 6px;
+      border-radius: 99px 0 0 99px;
+    }
+    .handle-after {
+      background: var(--accent2); color: #111;
+      padding-left: 6px; padding-right: 10px;
+      border-radius: 0 99px 99px 0;
+    }
+    .handle-half svg { width: 9px; height: 9px; flex-shrink: 0; }
+
+    /* Fixed corner labels */
+    .stage-label {
+      position: absolute; top: 16px; z-index: 8;
+      font-family: 'Space Mono', monospace; font-size: .6rem;
+      letter-spacing: .16em; text-transform: uppercase;
+      padding: 5px 13px; border-radius: 99px; pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+    .label-before {
+      left: 16px;
+      background: rgba(240,255,97,.15); color: var(--accent);
+      border: 1px solid rgba(240,255,97,.35);
+    }
+    .label-after {
+      right: 16px;
+      background: rgba(97,240,255,.15); color: var(--accent2);
+      border: 1px solid rgba(97,240,255,.35);
+    }
+
+    /* ── Hint bar that shows on first load ── */
+    .drag-hint {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 9;
+      background: rgba(0,0,0,.7); backdrop-filter: blur(8px);
+      border: 1px solid var(--border2); border-radius: 99px;
+      padding: 7px 16px; display: flex; align-items: center; gap: 10px;
+      font-size: .65rem; color: rgba(255,255,255,.7);
+      pointer-events: none;
+      animation: hintPulse 3s ease-in-out 1s forwards;
+    }
+    @keyframes hintPulse {
+      0%   { opacity: 0; transform: translateX(-50%) translateY(6px); }
+      15%  { opacity: 1; transform: translateX(-50%) translateY(0); }
+      75%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    .hint-arrow { font-size: .85rem; }
+
+    /* ── Share panel ── */
+    .share-panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 20px;
+      display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;
+    }
+    .share-info { flex: 1; min-width: 200px; }
+    .share-title {
+      font-size: .78rem; font-weight: 600; margin-bottom: 5px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .share-desc {
+      font-size: .65rem; color: var(--muted); line-height: 1.65;
+    }
+    .share-desc code { font-family: 'Space Mono', monospace; color: var(--accent2); font-size: .6rem; }
+    .share-desc strong { color: var(--text); }
+
+    .share-url-row {
+      margin-top: 12px; display: flex; gap: 8px; align-items: stretch;
+    }
+    .share-url-input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border2);
+      border-radius: var(--r-sm); padding: 8px 12px;
+      font-family: 'Space Mono', monospace; font-size: .62rem;
+      color: var(--muted); outline: none; min-width: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      cursor: text;
+    }
+    .share-url-input.has-url { color: var(--text); }
+
+    .share-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    /* ── Status bar ── */
+    .status-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .status-files { display: flex; gap: 20px; flex-wrap: wrap; }
+    .status-file { font-size: .62rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .status-file-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+    .name { color: var(--text); font-family: 'Space Mono', monospace; font-size: .6rem; }
+    .status-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .pct-display { font-family: 'Space Mono', monospace; font-size: .68rem; color: var(--muted); }
+    .pct-display span { color: var(--accent); }
+    .kbd-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .kbd-tip { font-size: .6rem; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    kbd { background: var(--card); border: 1px solid var(--border2); border-radius: 4px; padding: 1px 6px; font-family: 'Space Mono', monospace; font-size: .56rem; color: var(--text); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--card); border: 1px solid var(--border2); border-radius: 99px;
+      padding: 10px 22px; font-size: .72rem; letter-spacing: .06em; color: var(--text);
+      z-index: 9998; pointer-events: none; opacity: 0;
+      transition: opacity .25s, transform .25s; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.success { border-color: rgba(240,255,97,.3); color: var(--accent); }
+    .toast.error   { border-color: rgba(255,97,97,.3);  color: var(--accent3); }
+    .toast.info    { border-color: rgba(97,240,255,.3); color: var(--accent2); }
+
+    /* ── Footer ── */
+    footer { padding: 18px 40px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .footer-text { font-size: .6rem; color: var(--muted); letter-spacing: .1em; }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      header { padding: 0 20px; }
+      main   { padding: 24px 20px; }
+      footer { padding: 16px 20px; }
+      .controls-row { grid-template-columns: 1fr; }
+      .action-row { flex-direction: column; align-items: stretch; }
+      .server-wrap { flex-direction: column; }
+    }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    header { animation: fadeUp .45s ease both; }
+    main   { animation: fadeUp .45s .08s ease both; }
+    footer { animation: fadeUp .45s .16s ease both; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <span class="logo-text">BEFORE <em>/</em> AFTER</span>
+      <span class="logo-slash"></span>
+      <span class="logo-sub">Image Comparison</span>
+    </div>
+    <div class="share-status" id="shareStatusBadge">
+      <svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="9.5" cy="2.5" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+        <circle cx="2.5" cy="6"   r="1.5" stroke="currentColor" stroke-width="1.2"/>
+        <circle cx="9.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M4 5.2l4-2M4 6.8l4 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <span id="shareStatusText">No shared link</span>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 01 Upload -->
+    <div>
+      <div class="section-label">01 &nbsp;Upload Your Images</div>
+      <div class="controls-row">
+
+        <!-- BEFORE panel -->
+        <div class="ctrl-panel">
+          <div class="ctrl-panel-header">
+            <span class="ctrl-tag before">
+              <span class="ctrl-tag-dot"></span>Before
+            </span>
+            <span class="filename-chip" id="beforeChip">no file loaded</span>
+          </div>
+          <div class="upload-target" id="beforeTarget">
+            <input type="file" id="beforeInput" accept="image/*" />
+            <img class="upload-preview" id="beforeThumb" alt="" />
+            <div class="upload-overlay">↑ Replace Image</div>
+            <span class="upload-icon">🖼</span>
+            <span class="upload-hint">Click to browse · drag &amp; drop supported</span>
+          </div>
+        </div>
+
+        <!-- AFTER panel -->
+        <div class="ctrl-panel">
+          <div class="ctrl-panel-header">
+            <span class="ctrl-tag after">
+              <span class="ctrl-tag-dot"></span>After
+            </span>
+            <span class="filename-chip" id="afterChip">no file loaded</span>
+          </div>
+          <div class="upload-target" id="afterTarget">
+            <input type="file" id="afterInput" accept="image/*" />
+            <img class="upload-preview" id="afterThumb" alt="" />
+            <div class="upload-overlay">↑ Replace Image</div>
+            <span class="upload-icon">🖼</span>
+            <span class="upload-hint">Click to browse · drag &amp; drop supported</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 02 Server sets + quick actions -->
+    <div>
+      <div class="section-label">02 &nbsp;Server Image Sets &nbsp;<span style="font-size:.55rem;opacity:.4;text-transform:none;letter-spacing:0">— /images folder on GitHub Pages</span></div>
+      <div class="action-row">
+        <div class="server-wrap">
+          <select id="serverSelect">
+            <option value="">— loading sets… —</option>
+          </select>
+          <button class="btn btn-ghost" id="loadServerBtn">
+            <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M8 2v9M4 8l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Load
+          </button>
+        </div>
+        <button class="btn btn-ghost" id="swapBtn">
+          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Swap
+        </button>
+        <button class="btn btn-ghost" id="resetBtn">
+          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8 2a6 6 0 11-4.243 1.757" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M2 2v4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- 03 Comparison stage -->
+    <div>
+      <div class="section-label">03 &nbsp;Comparison — <span style="color:var(--accent)">drag</span> the slider to reveal</div>
+      <div class="stage" id="stage">
+
+        <div class="stage-loading" id="stageLoading">
+          <div class="spinner"></div>
+          <span style="font-size:.65rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase">Loading images…</span>
+        </div>
+
+        <div class="stage-placeholder" id="stagePlaceholder">
+          <div class="stage-placeholder-icon">🖼</div>
+          <div class="stage-placeholder-text">Upload both images above to start comparing</div>
+        </div>
+
+        <div class="comparison-inner" id="compInner">
+
+          <!-- Base: Before -->
+          <img class="img-before" id="imgBefore" alt="Before image" />
+
+          <!-- Clip reveal: After -->
+          <div class="after-clip" id="afterClip">
+            <img class="img-after" id="imgAfter" alt="After image" />
+          </div>
+
+          <!-- Color tints so you instantly know which side you're seeing -->
+          <div class="tint-before" id="tintBefore"></div>
+          <div class="tint-after"  id="tintAfter"></div>
+
+          <!-- Slider line with split BEFORE|AFTER handle -->
+          <div class="slider-track" id="sliderTrack">
+            <div class="slider-handle" id="sliderHandle">
+              <div class="handle-half handle-before">
+                <!-- left arrow -->
+                <svg viewBox="0 0 9 9" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M6 1.5L2.5 4.5 6 7.5" stroke="#333" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                BEFORE
+              </div>
+              <div class="handle-half handle-after">
+                AFTER
+                <!-- right arrow -->
+                <svg viewBox="0 0 9 9" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M3 1.5L6.5 4.5 3 7.5" stroke="#333" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fixed corner labels (never move) -->
+          <span class="stage-label label-before">⬛ Before</span>
+          <span class="stage-label label-after">After ⬜</span>
+
+          <!-- Drag hint — fades out automatically -->
+          <div class="drag-hint" id="dragHint">
+            <span class="hint-arrow">←</span>
+            <span>Drag to compare</span>
+            <span class="hint-arrow">→</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Status bar -->
+    <div class="status-bar">
+      <div class="status-files">
+        <div class="status-file">
+          <span class="status-file-dot" style="background:var(--accent)"></span>
+          Before: <span class="name" id="statusBefore">—</span>
+        </div>
+        <div class="status-file">
+          <span class="status-file-dot" style="background:var(--accent2)"></span>
+          After: <span class="name" id="statusAfter">—</span>
+        </div>
+      </div>
+      <div class="status-right">
+        <div class="pct-display">Slider: <span id="pctDisplay">50</span>%</div>
+        <div class="kbd-row">
+          <div class="kbd-tip"><kbd>←</kbd><kbd>→</kbd> move</div>
+          <div class="kbd-tip"><kbd>Shift</kbd>+arrow ×10</div>
+          <div class="kbd-tip"><kbd>R</kbd> reset</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 04 Shareable Link -->
+    <div>
+      <div class="section-label">04 &nbsp;Share Link — send to anyone, no account needed</div>
+      <div class="share-panel">
+        <div class="share-info">
+          <div class="share-title">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="11" cy="3" r="2" stroke="currentColor" stroke-width="1.3"/>
+              <circle cx="3"  cy="7" r="2" stroke="currentColor" stroke-width="1.3"/>
+              <circle cx="11" cy="11" r="2" stroke="currentColor" stroke-width="1.3"/>
+              <path d="M5 6.1l4-2M5 7.9l4 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+            Shareable Link
+          </div>
+          <div class="share-desc">
+            Images are <strong>embedded directly in the URL</strong> (compressed, no upload, no server, fully private).
+            The recipient opens the link and sees the exact same Before &amp; After pair — no account, no login needed.
+            <br><br>
+            ⚠️ Links can be <strong>long</strong> (depending on image size). For best results, use images under 2 MB each.
+            Works in all modern browsers via URL sharing, email, or messaging.
+          </div>
+          <div class="share-url-row">
+            <input class="share-url-input" id="shareUrlInput" type="text" readonly placeholder="Generate a link first…" />
+            <button class="btn btn-ghost" id="copyBtn" title="Copy to clipboard">
+              <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="5" y="5" width="9" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M11 5V3.5A1.5 1.5 0 009.5 2h-7A1.5 1.5 0 001 3.5v8A1.5 1.5 0 002.5 13H5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              Copy
+            </button>
+          </div>
+        </div>
+        <div class="share-actions">
+          <button class="btn btn-accent" id="generateLinkBtn">
+            <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="11" cy="3" r="2" stroke="currentColor" stroke-width="1.4"/>
+              <circle cx="3"  cy="8" r="2" stroke="currentColor" stroke-width="1.4"/>
+              <circle cx="11" cy="13" r="2" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M5 7l4-3M5 9l4 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            Generate Link
+          </button>
+          <button class="btn btn-danger" id="clearLinkBtn" style="display:none">
+            <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            Clear
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <span class="footer-text">Static HTML · GitHub Pages Ready · No backend · No uploads</span>
+    <span class="footer-text">HTML5 / CSS3 / Vanilla JS · Images embedded in URL hash</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let sliderPct     = 50;
+let isDragging    = false;
+let imgBeforeSrc  = null;   // current blob/data URL
+let imgAfterSrc   = null;
+let imgBeforeName = '';
+let imgAfterName  = '';
+let imagesLoaded  = false;
+let generatedUrl  = '';
+
+/* ═══════════════════════════════════════════════
+   ELEMENTS
+═══════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const stage           = $('stage');
+const compInner       = $('compInner');
+const stagePlaceholder= $('stagePlaceholder');
+const stageLoading    = $('stageLoading');
+const imgBefore       = $('imgBefore');
+const imgAfterEl      = $('imgAfter');
+const afterClip       = $('afterClip');
+const tintBefore      = $('tintBefore');
+const tintAfter       = $('tintAfter');
+const sliderTrack     = $('sliderTrack');
+const pctDisplay      = $('pctDisplay');
+const beforeInput     = $('beforeInput');
+const afterInput      = $('afterInput');
+const beforeTarget    = $('beforeTarget');
+const afterTarget     = $('afterTarget');
+const beforeThumb     = $('beforeThumb');
+const afterThumb      = $('afterThumb');
+const beforeChip      = $('beforeChip');
+const afterChip       = $('afterChip');
+const serverSelect    = $('serverSelect');
+const loadServerBtn   = $('loadServerBtn');
+const swapBtn         = $('swapBtn');
+const resetBtn        = $('resetBtn');
+const statusBefore    = $('statusBefore');
+const statusAfter     = $('statusAfter');
+const generateLinkBtn = $('generateLinkBtn');
+const clearLinkBtn    = $('clearLinkBtn');
+const copyBtn         = $('copyBtn');
+const shareUrlInput   = $('shareUrlInput');
+const shareStatusBadge= $('shareStatusBadge');
+const shareStatusText = $('shareStatusText');
+const toastEl         = $('toast');
+
+/* ═══════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════ */
+let toastTimer;
+function toast(msg, type = 'info') {
+  clearTimeout(toastTimer);
+  toastEl.textContent = msg;
+  toastEl.className   = `toast ${type} show`;
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+}
+
+/* ═══════════════════════════════════════════════
+   DATETIME FILENAME STAMP
+═══════════════════════════════════════════════ */
+function stampName(original) {
+  const ext  = original.includes('.') ? '.' + original.split('.').pop() : '';
+  const base = original.replace(/\.[^/.]+$/, '');
+  const n    = new Date();
+  const p    = v => String(v).padStart(2, '0');
+  return `${base}_${n.getFullYear()}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}${p(n.getSeconds())}${ext}`;
+}
+
+/* ═══════════════════════════════════════════════
+   SLIDER
+═══════════════════════════════════════════════ */
+function setSlider(pct) {
+  sliderPct = Math.min(100, Math.max(0, pct));
+  const w   = compInner.offsetWidth;
+
+  afterClip.style.width    = sliderPct + '%';
+  imgAfterEl.style.width   = w + 'px';
+  sliderTrack.style.left   = sliderPct + '%';
+  pctDisplay.textContent   = Math.round(sliderPct);
+
+  // tint widths
+  tintBefore.style.width = sliderPct + '%';
+  tintAfter.style.width  = (100 - sliderPct) + '%';
+}
+
+/* ═══════════════════════════════════════════════
+   FIT CONTAINER — full image, no crop
+═══════════════════════════════════════════════ */
+function fitContainer() {
+  if (!imagesLoaded) return;
+  const w  = compInner.offsetWidth;
+  if (!w) return;
+
+  const bW = imgBefore.naturalWidth    || 1;
+  const bH = imgBefore.naturalHeight   || 1;
+  const aW = imgAfterEl.naturalWidth   || 1;
+  const aH = imgAfterEl.naturalHeight  || 1;
+
+  const hB = (bH / bW) * w;
+  const hA = (aH / aW) * w;
+  const desired = Math.max(hB, hA);
+  const clamped = Math.max(280, Math.min(desired, window.innerHeight * 0.82));
+
+  compInner.style.height  = clamped + 'px';
+  imgBefore.style.height  = clamped + 'px';
+  imgAfterEl.style.height = clamped + 'px';
+  afterClip.style.height  = clamped + 'px';
+  tintBefore.style.height = clamped + 'px';
+  tintAfter.style.height  = clamped + 'px';
+
+  setSlider(sliderPct);
+}
+
+/* ═══════════════════════════════════════════════
+   LOAD PAIR
+═══════════════════════════════════════════════ */
+function loadPair(srcB, srcA, nameB, nameA) {
+  stageLoading.classList.add('visible');
+  stagePlaceholder.style.display = 'none';
+  imagesLoaded = false;
+  let bDone = false, aDone = false;
+
+  function tryReveal() {
+    if (!bDone || !aDone) return;
+    stageLoading.classList.remove('visible');
+    imagesLoaded  = true;
+    imgBeforeSrc  = srcB; imgAfterSrc  = srcA;
+    imgBeforeName = nameB; imgAfterName = nameA;
+    compInner.classList.add('active');
+    fitContainer();
+    statusBefore.textContent = nameB;
+    statusAfter.textContent  = nameA;
+  }
+
+  imgBefore.onload   = () => { bDone = true; tryReveal(); };
+  imgAfterEl.onload  = () => { aDone = true; tryReveal(); };
+  imgBefore.onerror  = imgAfterEl.onerror = () => {
+    stageLoading.classList.remove('visible');
+    toast('Could not load one or both images', 'error');
+  };
+  imgBefore.src  = srcB;
+  imgAfterEl.src = srcA;
+
+  // thumbnails
+  const setThumb = (thumb, target, chip, src, name) => {
+    thumb.src = src;
+    thumb.onload = () => { target.classList.add('has-image'); chip.textContent = name; };
+  };
+  setThumb(beforeThumb, beforeTarget, beforeChip, srcB, nameB);
+  setThumb(afterThumb,  afterTarget,  afterChip,  srcA, nameA);
+}
+
+/* ═══════════════════════════════════════════════
+   FILE INPUTS
+═══════════════════════════════════════════════ */
+function handleFile(file, side) {
+  if (!file) return;
+  const name = stampName(file.name);
+  const src  = URL.createObjectURL(file);
+
+  if (side === 'before') {
+    imgBeforeSrc = src; imgBeforeName = name;
+    if (imgAfterSrc) {
+      loadPair(src, imgAfterSrc, name, imgAfterName);
+    } else {
+      beforeThumb.src = src;
+      beforeThumb.onload = () => { beforeTarget.classList.add('has-image'); beforeChip.textContent = name; };
+      imgBefore.src = src;
+      statusBefore.textContent = name;
+      toast('✅ Before loaded — now upload the After image', 'info');
+    }
+  } else {
+    imgAfterSrc = src; imgAfterName = name;
+    if (imgBeforeSrc) {
+      loadPair(imgBeforeSrc, src, imgBeforeName, name);
+    } else {
+      afterThumb.src = src;
+      afterThumb.onload = () => { afterTarget.classList.add('has-image'); afterChip.textContent = name; };
+      imgAfterEl.src = src;
+      statusAfter.textContent = name;
+      toast('✅ After loaded — now upload the Before image', 'info');
+    }
+  }
+  // Clear any previously generated link since images changed
+  clearShareLink();
+}
+
+beforeInput.addEventListener('change', e => handleFile(e.target.files[0], 'before'));
+afterInput.addEventListener('change',  e => handleFile(e.target.files[0], 'after'));
+
+/* Drag & drop */
+function setupDrop(target, side) {
+  target.addEventListener('dragover', e => { e.preventDefault(); target.classList.add('drag-over'); });
+  target.addEventListener('dragleave', () => target.classList.remove('drag-over'));
+  target.addEventListener('drop', e => {
+    e.preventDefault();
+    target.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f, side);
+  });
+}
+setupDrop(beforeTarget, 'before');
+setupDrop(afterTarget,  'after');
+
+/* ═══════════════════════════════════════════════
+   SERVER SETS
+═══════════════════════════════════════════════ */
+async function loadManifest() {
+  try {
+    const res = await fetch('/images/manifest.json', { cache: 'no-store' });
+    if (!res.ok) throw 0;
+    const sets = await res.json();
+    serverSelect.innerHTML = '<option value="">— select a server image set —</option>';
+    sets.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.name; o.textContent = s.label || s.name;
+      serverSelect.appendChild(o);
+    });
+  } catch {
+    serverSelect.innerHTML = `
+      <option value="">— add /images/manifest.json to populate —</option>
+      <option value="sample">sample</option>
+      <option value="landscape">landscape</option>
+      <option value="city">city</option>`;
+  }
+}
+
+loadServerBtn.addEventListener('click', () => {
+  const v = serverSelect.value;
+  if (!v) { toast('Select a set first', 'error'); return; }
+  const b = `/images/${v}_before.jpg`;
+  const a = `/images/${v}_after.jpg`;
+  imgBeforeSrc = b; imgAfterSrc = a;
+  imgBeforeName = `${v}_before.jpg`; imgAfterName = `${v}_after.jpg`;
+  loadPair(b, a, imgBeforeName, imgAfterName);
+  clearShareLink();
+});
+
+/* ═══════════════════════════════════════════════
+   SWAP & RESET
+═══════════════════════════════════════════════ */
+swapBtn.addEventListener('click', () => {
+  if (!imagesLoaded) { toast('Load images first', 'error'); return; }
+  [imgBeforeSrc, imgAfterSrc]   = [imgAfterSrc, imgBeforeSrc];
+  [imgBeforeName, imgAfterName] = [imgAfterName, imgBeforeName];
+  loadPair(imgBeforeSrc, imgAfterSrc, imgBeforeName, imgAfterName);
+  setSlider(100 - sliderPct);
+  clearShareLink();
+  toast('Swapped ⇄', 'info');
+});
+resetBtn.addEventListener('click', () => setSlider(50));
+
+/* ═══════════════════════════════════════════════
+   SLIDER INTERACTION — mouse + touch
+═══════════════════════════════════════════════ */
+function pctFrom(e) {
+  const r = compInner.getBoundingClientRect();
+  const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+  return (x / r.width) * 100;
+}
+compInner.addEventListener('mousedown',  e => { isDragging = true;  compInner.classList.add('dragging'); setSlider(pctFrom(e)); });
+window.addEventListener('mousemove',     e => { if (isDragging) setSlider(pctFrom(e)); });
+window.addEventListener('mouseup',       () => { isDragging = false; compInner.classList.remove('dragging'); });
+compInner.addEventListener('touchstart', e => { isDragging = true;  compInner.classList.add('dragging'); setSlider(pctFrom(e)); }, { passive: true });
+window.addEventListener('touchmove',     e => { if (isDragging) setSlider(pctFrom(e)); }, { passive: true });
+window.addEventListener('touchend',      () => { isDragging = false; compInner.classList.remove('dragging'); });
+document.addEventListener('keydown', e => {
+  const s = e.shiftKey ? 10 : 1;
+  if (e.key === 'ArrowLeft')  setSlider(sliderPct - s);
+  if (e.key === 'ArrowRight') setSlider(sliderPct + s);
+  if (e.key === 'r' || e.key === 'R') setSlider(50);
+});
+
+new ResizeObserver(() => { if (imagesLoaded) fitContainer(); }).observe(stage);
+
+/* ═══════════════════════════════════════════════
+   IMAGE → DATA URL (resize to max 1000px wide for URL efficiency)
+═══════════════════════════════════════════════ */
+function imgElToDataURL(imgEl, maxW = 1000) {
+  return new Promise((resolve, reject) => {
+    const w = imgEl.naturalWidth;
+    const h = imgEl.naturalHeight;
+    if (!w || !h) return reject(new Error('not loaded'));
+    const scale  = Math.min(1, maxW / w);
+    const c      = document.createElement('canvas');
+    c.width  = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    try {
+      c.getContext('2d').drawImage(imgEl, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', .82));
+    } catch (err) { reject(err); }
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   SHAREABLE LINK  — images compressed into URL hash
+   Uses LZ-String (loaded from CDN) for compression.
+   Format: window.location.origin + pathname + #shared=<LZ compressed JSON>
+═══════════════════════════════════════════════ */
+function setShareUI(active) {
+  shareStatusBadge.classList.toggle('active', active);
+  shareStatusText.textContent = active ? 'Shared link loaded' : 'No shared link';
+  clearLinkBtn.style.display  = active ? '' : 'none';
+}
+
+function clearShareLink() {
+  generatedUrl = '';
+  shareUrlInput.value = '';
+  shareUrlInput.classList.remove('has-url');
+  setShareUI(false);
+  // Clear hash without page reload
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+generateLinkBtn.addEventListener('click', async () => {
+  if (!imagesLoaded) { toast('Load both images first', 'error'); return; }
+  toast('Compressing images for link…', 'info');
+
+  try {
+    const [b64B, b64A] = await Promise.all([
+      imgElToDataURL(imgBefore),
+      imgElToDataURL(imgAfterEl)
+    ]);
+
+    const payload = JSON.stringify({
+      before:     b64B,
+      after:      b64A,
+      beforeName: imgBeforeName,
+      afterName:  imgAfterName
+    });
+
+    const compressed = LZString.compressToEncodedURIComponent(payload);
+    const url        = `${location.origin}${location.pathname}#shared=${compressed}`;
+
+    generatedUrl = url;
+    shareUrlInput.value = url;
+    shareUrlInput.classList.add('has-url');
+    setShareUI(true);
+    clearLinkBtn.style.display = '';
+
+    // Also update browser hash so the page itself becomes shareable
+    history.replaceState(null, '', `#shared=${compressed}`);
+
+    toast('✅ Link generated — click Copy to share it', 'success');
+  } catch (err) {
+    toast('Error: ' + err.message + ' — try smaller images', 'error');
+  }
+});
+
+copyBtn.addEventListener('click', async () => {
+  const url = shareUrlInput.value;
+  if (!url) { toast('Generate a link first', 'error'); return; }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('📋 Link copied to clipboard!', 'success');
+  } catch {
+    shareUrlInput.select();
+    document.execCommand('copy');
+    toast('📋 Link copied!', 'success');
+  }
+});
+
+clearLinkBtn.addEventListener('click', clearShareLink);
+
+/* ═══════════════════════════════════════════════
+   DEFAULT CANVAS
+═══════════════════════════════════════════════ */
+function makeCanvas(label, c1, c2, accentColor) {
+  const cv = document.createElement('canvas');
+  cv.width = 1280; cv.height = 720;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 1280, 720);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+
+  ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+  for (let x = 0; x < 1280; x += 80) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,720); ctx.stroke(); }
+  for (let y = 0; y < 720;  y += 80) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(1280,y); ctx.stroke(); }
+
+  ctx.globalAlpha = .07;
+  for (let i = 0; i < 9; i++) {
+    ctx.beginPath();
+    ctx.arc(Math.random()*1280, Math.random()*720, 50+Math.random()*200, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Label text
+  ctx.font = 'bold 96px monospace';
+  ctx.fillStyle = accentColor + '22';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, 640, 360);
+
+  // Corner indicator
+  ctx.font = 'bold 22px monospace';
+  ctx.fillStyle = accentColor + 'bb';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText(label, 32, 32);
+
+  return cv.toDataURL('image/jpeg', .82);
+}
+
+/* ═══════════════════════════════════════════════
+   BOOT — check URL hash for shared images first
+═══════════════════════════════════════════════ */
+async function boot() {
+  loadManifest();
+
+  // Try URL hash
+  const hash = window.location.hash;
+  if (hash.startsWith('#shared=')) {
+    toast('Loading shared images…', 'info');
+    try {
+      const compressed = hash.slice('#shared='.length);
+      const json       = LZString.decompressFromEncodedURIComponent(compressed);
+      if (!json) throw new Error('decompression failed');
+      const data = JSON.parse(json);
+      if (!data.before || !data.after) throw new Error('invalid payload');
+
+      imgBeforeSrc  = data.before;
+      imgAfterSrc   = data.after;
+      imgBeforeName = data.beforeName || 'shared-before.jpg';
+      imgAfterName  = data.afterName  || 'shared-after.jpg';
+
+      shareUrlInput.value = window.location.href;
+      shareUrlInput.classList.add('has-url');
+      generatedUrl = window.location.href;
+      setShareUI(true);
+      clearLinkBtn.style.display = '';
+
+      loadPair(imgBeforeSrc, imgAfterSrc, imgBeforeName, imgAfterName);
+      toast('✅ Shared images loaded!', 'success');
+      return;
+    } catch(e) {
+      toast('Could not load shared link: ' + e.message, 'error');
+      history.replaceState(null, '', window.location.pathname);
+    }
+  }
+
+  // Defaults
+  const defB = makeCanvas('BEFORE', '#0d0d22', '#1a1a40', '#f0ff61');
+  const defA = makeCanvas('AFTER',  '#0c1f30', '#1a3a5c', '#61f0ff');
+  imgBeforeSrc = defB; imgAfterSrc = defA;
+  imgBeforeName = 'default-before.jpg'; imgAfterName = 'default-after.jpg';
+  loadPair(defB, defA, 'default-before.jpg', 'default-after.jpg');
+}
+
+boot();
+</script>
+</body>
+</html>
